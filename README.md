@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/aozzb/racecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/aozzb/racecheck/actions/workflows/ci.yml)
 
+**[View racecheck on npm](https://www.npmjs.com/package/racecheck)**
+
 A command line tool that runs API tests from a YAML file and catches race conditions. It can send
 the same request 50 times at once and check that it only took effect once.
 
