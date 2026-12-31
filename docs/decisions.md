@@ -57,3 +57,38 @@ One entry per real choice: what was chosen, the options considered, why, and the
 - **Options:** encode the value, or insert it unchanged.
 - **Why:** characters such as `/`, `?` and `&` in a value could otherwise change which URL is requested.
 - **Trade-off:** a saved value that is itself a whole path, such as `/orders/5`, cannot be used as a path.
+
+## CP2: Promise.allSettled instead of Promise.all
+
+- **What:** a race waits for its copies with `Promise.allSettled`.
+- **Options:** `Promise.all`, or `Promise.allSettled`.
+- **Why:** `Promise.all` rejects at the first failure, so one network error would hide the other 49 results.
+- **Trade-off:** the race always waits for its slowest copy, up to the 10-second timeout.
+
+## CP2: Requests with no response are counted separately
+
+- **What:** timeouts and network errors are counted by reason, next to the status codes, and always fail the race.
+- **Options:** count them separately, ignore them, or stop the race.
+- **Why:** the user sees every result, and an incomplete race never counts as a pass.
+- **Trade-off:** one unlucky network error fails a race that was otherwise correct.
+
+## CP2: `race` must be from 2 to 1000
+
+- **What:** any other number makes the file invalid.
+- **Options:** no limit, or a fixed range.
+- **Why:** one copy is not a race, and a typo such as `50000` could flood an API.
+- **Trade-off:** nobody can send more than 1000 at once, but this is not a load testing tool.
+
+## CP2: Separate rules for normal tests and race tests
+
+- **What:** the code checks if a test has a `race` field, then uses one of two Zod schemas.
+- **Options:** two schemas chosen by hand, a Zod union, or one schema with extra checks.
+- **Why:** a union tries both schemas and cannot tell which kind of test the user meant, so its errors are unclear. One schema would give looser TypeScript types.
+- **Trade-off:** a few lines of code that a union would not need.
+
+## CP2: No `body.` checks on a race
+
+- **What:** `expect` on a race only takes status code counts.
+- **Options:** only counts, or also checks on each response body.
+- **Why:** it keeps the format simple, and a GET test after the race checks what was really saved.
+- **Trade-off:** racecheck cannot compare the 50 response bodies with each other.

@@ -1,14 +1,28 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
 
 const TOKEN = "secret-token-123";
 
+type State = {
+  /** How many times the WELCOME coupon was redeemed. It should never go above 1. */
+  redemptions: number;
+  /** Responses that POST /gather is holding back. */
+  waiting: ServerResponse[];
+  hasDropped: boolean;
+};
+
 export function createFakeApi(): Server {
+  const state: State = { redemptions: 0, waiting: [], hasDropped: false };
   return createServer((request, response) => {
-    void handle(request, response);
+    void handle(request, response, state);
   });
 }
 
-async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+async function handle(
+  request: IncomingMessage,
+  response: ServerResponse,
+  state: State,
+): Promise<void> {
   const body = await readJson(request);
 
   switch (`${request.method} ${request.url}`) {
@@ -32,6 +46,43 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
         return sendJson(response, 401, { error: "not logged in" });
       }
       return sendJson(response, 200, { id: 5, email: "a@test.com" });
+
+    case "POST /coupons/WELCOME/reset":
+      state.redemptions = 0;
+      return sendJson(response, 200, { redemptions: 0 });
+
+    case "GET /coupons/WELCOME":
+      return sendJson(response, 200, { redemptions: state.redemptions });
+
+    // Deliberate race: other requests run during the wait, and they also see an unused coupon.
+    case "POST /coupons/WELCOME/redeem-broken":
+      if (state.redemptions > 0) return sendJson(response, 409, { error: "already redeemed" });
+      await sleep(20); // Stands in for a slow database.
+      state.redemptions++;
+      return sendJson(response, 201, { redeemed: true });
+
+    // No await between the check and the save, so no other request can run in between.
+    case "POST /coupons/WELCOME/redeem":
+      if (state.redemptions > 0) return sendJson(response, 409, { error: "already redeemed" });
+      state.redemptions++;
+      return sendJson(response, 201, { redeemed: true });
+
+    // Answers nobody until 50 requests are waiting, so it only works if they are sent together.
+    case "POST /gather":
+      state.waiting.push(response);
+      if (state.waiting.length === 50) {
+        for (const waiting of state.waiting.splice(0)) sendJson(waiting, 200, { ok: true });
+      }
+      return;
+
+    // Cuts the connection of the first request only, to test a network error inside a race.
+    case "POST /drop-first":
+      if (!state.hasDropped) {
+        state.hasDropped = true;
+        request.socket.destroy();
+        return;
+      }
+      return sendJson(response, 200, { ok: true });
 
     // Sends back what it received, so tests can check exactly what was sent.
     case "POST /echo":

@@ -51,3 +51,32 @@ One entry per checkpoint: what was built, how it works, which files to read in o
 8. `test/runner.test.ts`: the most useful tests to read
 
 **Problems to know about:** two error messages could have printed secrets. A YAML error quotes the lines around the mistake, which could include a header, so only its first line is printed. `fetch` puts the value of a bad header in its error message, so a general message is printed instead. Tests cover both.
+
+## CP2: Race testing
+
+**What was built:** a test with `race: 50` sends 50 copies of its request at once, counts the responses by status code, and compares the counts with `expect`. The fake API has a broken and a fixed version of "redeem a coupon".
+
+**How it works:**
+
+1. `schema.ts` has one set of rules for normal tests and one for race tests. A test with a `race` field uses the race rules, for example that the counts must add up to `race`.
+2. `runner.ts` replaces the variables once, then hands the finished request to `race.ts`.
+3. `race.ts` starts all the copies before waiting for any of them. `Promise.allSettled` then waits until every copy has succeeded or failed.
+4. It counts how many responses had each status code. Requests with no response are counted separately, by reason.
+5. `check.ts` compares the counts with `expect`. A wrong count, a status code that is not listed, or a request with no response is a failure.
+6. A normal GET test after the race checks what the API really saved.
+
+**Why the broken endpoint fails:** it checks that the coupon is unused, waits 20 ms, and only then saves. During that wait other requests also see an unused coupon, so many of them get `201`.
+
+**Why the fixed endpoint passes:** it checks and saves with no `await` in between. Node runs JavaScript one piece at a time and only switches to another request at an `await`, so the second request always sees the saved value.
+
+**Read in this order:**
+
+1. `tests.yml` and `race-broken.yml`: the same race on the fixed and the broken endpoint
+2. `test/server.ts`: the two redeem endpoints
+3. `src/race.ts`: sending and counting
+4. `checkRace` in `src/check.ts`: comparing the counts
+5. `src/runner.ts`: choosing between a normal test and a race
+6. `src/schema.ts`: the race rules
+7. `test/race.test.ts`: the tests
+
+**Problems hit:** the first runs by hand gave 404 for every coupon request. An older copy of the fake API was still running on port 4000, without the new endpoints. After changing `test/server.ts`, stop the server and start it again.

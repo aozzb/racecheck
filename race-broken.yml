@@ -1,0 +1,22 @@
+# This file is meant to FAIL. The endpoint has a deliberate race condition, and racecheck
+# should catch it. Start the fake API first with: node test/server.ts
+baseUrl: http://localhost:4000
+
+tests:
+  - name: reset the coupon
+    request: POST /coupons/WELCOME/reset
+    expect:
+      status: 200
+
+  - name: coupon works only once
+    request: POST /coupons/WELCOME/redeem-broken
+    race: 50
+    expect:
+      201: 1
+      409: 49
+
+  - name: coupon was redeemed exactly once
+    request: GET /coupons/WELCOME
+    expect:
+      status: 200
+      body.redemptions: 1

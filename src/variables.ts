@@ -18,7 +18,8 @@ export function replaceInText(text: string, variables: Variables): string {
 /** Like replaceInText, but a value such as "a/b" or "x&y" cannot change the shape of the URL. */
 export function replaceInPath(path: string, variables: Variables): string {
   return path.replace(PLACEHOLDER, (_match, name: string) =>
-    encodeURIComponent(toText(variables.get(name))),
+    // encodeURIComponent throws on broken Unicode, so toWellFormed repairs it first.
+    encodeURIComponent(toText(variables.get(name)).toWellFormed()),
   );
 }
 

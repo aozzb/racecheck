@@ -34,9 +34,24 @@ test.each([
   expect(errorsFor(yaml)).toEqual([message]);
 });
 
-test("rejects race until it is supported", () => {
-  expect(errorsFor("{ name: a, request: GET /, race: 5, expect: { status: 200 } }")).toEqual([
-    'test 2 ("a"): unknown field "race"',
+test("accepts a valid race", () => {
+  expect(
+    errorsFor("{ name: a, request: POST /, race: 50, expect: { 201: 1, 409: 49 } }"),
+  ).toEqual([]);
+});
+
+test.each([
+  ["race: 50, expect: { 201: 1, 409: 48 }", '"expect" counts add up to 49, but "race" is 50'],
+  ["race: 1, expect: { 201: 1 }", '"race" must be a whole number from 2 to 1000'],
+  ["race: 50000, expect: { 201: 50000 }", '"race" must be a whole number from 2 to 1000'],
+  ["race: , expect: { 201: 1 }", '"race" must be a whole number from 2 to 1000'],
+  ["race: 201, expect: { status: 201 }", '"expect.status" is not a status code, a race expects counts such as "201: 1"'],
+  ["race: 2, expect: { 201: two }", '"expect.201" must be a count, a race expects counts such as "201: 1"'],
+  ["race: 2, expect: { 201: 2 }, save: { t: body.t }", '"save" is not allowed on a race test'],
+  ["race: 2", 'missing "expect"'],
+])("explains the race mistake in %s", (fields, message) => {
+  expect(errorsFor(`{ name: a, request: POST /, ${fields} }`)).toEqual([
+    `test 2 ("a"): ${message}`,
   ]);
 });
 

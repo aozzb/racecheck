@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { runTests } from "../src/runner.js";
-import type { TestCase } from "../src/schema.js";
+import type { NormalTest, TestCase } from "../src/schema.js";
 import { startFakeApi } from "./start-server.js";
 
 let api: Awaited<ReturnType<typeof startFakeApi>>;
@@ -11,15 +11,15 @@ beforeEach(async () => {
 
 afterEach(() => api.stop());
 
-const health: TestCase = { name: "health", request: "GET /health", expect: { status: 200 } };
-const login: TestCase = {
+const health: NormalTest = { name: "health", request: "GET /health", expect: { status: 200 } };
+const login: NormalTest = {
   name: "login",
   request: "POST /login",
   body: { email: "a@test.com", password: "test123" },
   expect: { status: 200 },
   save: { token: "body.token", id: "body.user.id" },
 };
-const me: TestCase = {
+const me: NormalTest = {
   name: "me",
   request: "GET /me",
   headers: { Authorization: "Bearer {{token}}" },

@@ -32,3 +32,23 @@ The server can send anything. `any` turns type checking off, so a wrong guess wo
 
 **How does the timeout work?**
 Each request gets `AbortSignal.timeout(10_000)`. If the full response, including the body, has not arrived in 10 seconds, the signal cancels the request and an error is thrown. The runner catches it, fails that test, and moves on to the next one.
+
+**How does the token get from the login response into the next test's header?**
+The login test has `save: { token: body.token }`. When that test passes, the runner reads `body.token` from the response and stores it in a `Map` under the name `token`. The next test has the header `Bearer {{token}}`. Just before sending it, `variables.ts` replaces `{{token}}` with the value from the `Map`.
+
+**Why is a broken YAML file exit code `2` instead of `1`?**
+They mean different things. `1` means the tests ran and at least one failed, so the API may have a bug. `2` means nothing ran, because the file or the arguments are wrong. A person or a CI script can tell from the code whether to look at the API or at the test file.
+
+**If a test uses a variable that was never saved, why not send the request anyway?**
+The API would receive the text `{{token}}` or an empty value, and probably answer `401`. That looks like a login bug, when the real cause is that an earlier test did not save the token. Stopping early gives a message that names the variable. It also avoids changing data with a wrong request.
+
+## CP2
+
+**What is a race condition, using the coupon as an example?**
+It is a bug where the result depends on timing. Two requests both check that the coupon is unused, both see that it is, and both redeem it. Each request is correct on its own. The bug only shows when they overlap.
+
+**Why is there a GET test after the race if the status codes were already checked?**
+Status codes only show what the API said. Some APIs answer every duplicate with a success code, and an API could also say `409` but still save twice. The GET checks what was really saved.
+
+**If racecheck passes, does that prove there is no race condition?**
+No. It only shows that none appeared in that run. The requests leave very close together, but not at exactly the same instant, so a very small gap between check and save could be missed.

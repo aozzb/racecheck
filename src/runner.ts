@@ -1,4 +1,5 @@
-import { checkResponse } from "./check.js";
+import { checkRace, checkResponse } from "./check.js";
+import { sendRace } from "./race.js";
 import {
   DEFAULT_TIMEOUT_MS,
   describeRequestError,
@@ -6,7 +7,7 @@ import {
   type ApiResponse,
   type RequestOptions,
 } from "./request.js";
-import type { TestCase, TestFile } from "./schema.js";
+import type { NormalTest, RaceTest, TestCase, TestFile } from "./schema.js";
 import {
   findVariableNames,
   readBodyPath,
@@ -22,6 +23,8 @@ export type TestResult = {
   failures: string[];
   /** Missing when no response arrived. */
   durationMs?: number;
+  /** Only for a race: how many responses had each status code. */
+  statusCounts?: Map<number, number>;
 };
 
 /** Runs the tests in file order and calls onResult as each one finishes. */
@@ -47,15 +50,42 @@ async function runTest(
   timeoutMs: number,
 ): Promise<TestResult> {
   const { name, request, headers, body } = test;
-
   const unsaved = findVariableNames([request, headers, body]).filter((v) => !variables.has(v));
   if (unsaved.length > 0) {
     return { name, failures: unsaved.map((v) => `variable "${v}" was never saved`) };
   }
 
+  const options = buildRequest(test, baseUrl, variables);
+  return "race" in test
+    ? runRaceTest(test, options, timeoutMs)
+    : runNormalTest(test, options, variables, timeoutMs);
+}
+
+async function runRaceTest(
+  test: RaceTest,
+  options: RequestOptions,
+  timeoutMs: number,
+): Promise<TestResult> {
+  const result = await sendRace(options, test.race, timeoutMs);
+  return {
+    name: test.name,
+    failures: checkRace(result, test.expect),
+    durationMs: result.durationMs,
+    statusCounts: result.statusCounts,
+  };
+}
+
+async function runNormalTest(
+  test: NormalTest,
+  options: RequestOptions,
+  variables: Variables,
+  timeoutMs: number,
+): Promise<TestResult> {
+  const { name, request } = test;
+
   let response: ApiResponse;
   try {
-    response = await sendRequest(buildRequest(test, baseUrl, variables), timeoutMs);
+    response = await sendRequest(options, timeoutMs);
   } catch (error) {
     // Print the request as written in the file, because the final URL can contain saved values.
     return { name, failures: [`${request}: ${describeRequestError(error, timeoutMs)}`] };

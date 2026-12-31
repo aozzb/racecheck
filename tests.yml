@@ -22,3 +22,23 @@ tests:
     expect:
       status: 200
       body.email: "a@test.com"
+
+  # The coupon stays redeemed between runs, so start from an unused one.
+  - name: reset the coupon
+    request: POST /coupons/WELCOME/reset
+    expect:
+      status: 200
+
+  - name: coupon works only once
+    request: POST /coupons/WELCOME/redeem
+    race: 50
+    expect:
+      201: 1
+      409: 49
+
+  # Status codes only show what the API said. This checks what it really saved.
+  - name: coupon was redeemed exactly once
+    request: GET /coupons/WELCOME
+    expect:
+      status: 200
+      body.redemptions: 1
