@@ -1,0 +1,7 @@
+# Claude Code files, kept local
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Build plan, kept local
+docs/PLAN.md
