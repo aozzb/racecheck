@@ -1,0 +1,21 @@
+{
+  "name": "racecheck",
+  "version": "0.0.0",
+  "description": "Runs API tests from a YAML file and catches race conditions",
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "dev": "tsup --silent && node dist/cli.js",
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsup": "^9.0.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
