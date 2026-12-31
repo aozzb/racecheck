@@ -72,3 +72,9 @@ The requests do not leave at exactly the same instant. If the first request fini
 
 **What did you learn from testing the webhook service?**
 Its duplicate protection holds up: 50 copies of one event were stored once, in 10 out of 10 runs. The database does the real work, with a unique constraint on the application and the idempotency key. I also ran it without a key to prove the test can fail, and it stored 50 events.
+
+**Why run the webhook test once without the idempotency key?**
+To prove that the test can fail. If a test always passes, it might not be checking anything. Without the key, the service treats all 50 requests as new events, so it stored 50 and racecheck failed the test. That shows the 10 passes with the key mean something.
+
+**What does `bin` in `package.json` do when someone runs `npx racecheck`?**
+`bin` connects the command name `racecheck` to the file `dist/cli.js`. `npx` downloads the package if it is not installed, looks up the command in `bin`, and runs that file with the user's arguments. The first line of the file, `#!/usr/bin/env node`, tells Mac and Linux to run it with Node. On Windows, npm creates a small script that does the same.
