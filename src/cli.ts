@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { loadTestFile } from "./load.js";
 import { printErrors, printResult, printSummary } from "./report.js";

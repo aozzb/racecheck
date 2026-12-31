@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { setTimeout as sleep } from "node:timers/promises";
+import { setImmediate as letOthersRun } from "node:timers/promises";
 
 const TOKEN = "secret-token-123";
 
@@ -11,10 +11,11 @@ type State = {
   hasDropped: boolean;
 };
 
-export function createFakeApi(): Server {
+/** brokenGapMs is how long the broken endpoint waits between its check and its save. */
+export function createFakeApi(brokenGapMs = 20): Server {
   const state: State = { redemptions: 0, waiting: [], hasDropped: false };
   return createServer((request, response) => {
-    void handle(request, response, state);
+    void handle(request, response, state, brokenGapMs);
   });
 }
 
@@ -22,6 +23,7 @@ async function handle(
   request: IncomingMessage,
   response: ServerResponse,
   state: State,
+  brokenGapMs: number,
 ): Promise<void> {
   const body = await readJson(request);
 
@@ -57,7 +59,7 @@ async function handle(
     // Deliberate race: other requests run during the wait, and they also see an unused coupon.
     case "POST /coupons/WELCOME/redeem-broken":
       if (state.redemptions > 0) return sendJson(response, 409, { error: "already redeemed" });
-      await sleep(20); // Stands in for a slow database.
+      await wait(brokenGapMs); // Stands in for a slow database.
       state.redemptions++;
       return sendJson(response, 201, { redeemed: true });
 
@@ -95,6 +97,13 @@ async function handle(
     default:
       return sendJson(response, 404, { error: "not found", path: request.url });
   }
+}
+
+// setTimeout is too coarse for short waits: on Windows, 1 ms can take about 15 ms.
+// This checks the clock again and again, and lets other requests run in between.
+export async function wait(ms: number): Promise<void> {
+  const end = performance.now() + ms;
+  while (performance.now() < end) await letOthersRun();
 }
 
 async function readJson(request: IncomingMessage): Promise<unknown> {

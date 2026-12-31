@@ -80,3 +80,29 @@ One entry per checkpoint: what was built, how it works, which files to read in o
 7. `test/race.test.ts`: the tests
 
 **Problems hit:** the first runs by hand gave 404 for every coupon request. An older copy of the fake API was still running on port 4000, without the new endpoints. After changing `test/server.ts`, stop the server and start it again.
+
+## CP3: Prove it and publish
+
+**What was built:** two experiments, a test of a real service, the README, and the npm package setup.
+
+**How it works:**
+
+1. `scripts/detection.ts` runs the built CLI 900 times: 100 runs for each of 3 race sizes on 3 endpoints. It counts how often the exit code is `1`.
+2. `scripts/arrival-spread.ts` runs a race of 50 a hundred times. The server notes when each request arrives, and the script works out the time from first to last.
+3. `scripts/experiment-server.ts` runs the fake API in its own process, so the server and the script do not compete for one thread.
+4. `docs/experiments/webhook.yml` creates a new application, then sends one event 50 times with the same idempotency key.
+5. In `package.json`, `bin` connects the command `racecheck` to `dist/cli.js`. The first line of `src/cli.ts` tells Mac and Linux to run that file with Node.
+6. `prepublishOnly` runs typecheck, tests and build before every `npm publish`.
+
+**Read in this order:**
+
+1. `docs/results.md`: what was measured
+2. `scripts/detection.ts` and `scripts/arrival-spread.ts`
+3. `scripts/helpers.ts` and `scripts/experiment-server.ts`
+4. `docs/experiments/webhook.yml`
+5. `package.json`
+
+**Problems hit:**
+
+- The first detection run was wrong. `setTimeout` is coarse on Windows, so a "1 ms" gap took about 15.6 ms. The fake API now checks the clock in a loop and lets other requests run in between. Both gaps were then measured as correct, and the whole experiment was run again.
+- The webhook service did not start at first. Its Docker image was older than its code and missed a package. Rebuilding the image fixed it.

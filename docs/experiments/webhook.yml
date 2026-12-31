@@ -1,0 +1,24 @@
+# Checks that webhook-delivery-service stores an event once, even when it is sent 50 times at once.
+# A new application is created each time, so the file can be run again and again.
+baseUrl: http://localhost:3000
+
+tests:
+  - name: create an application
+    request: POST /applications
+    body: { name: racecheck-experiment }
+    expect:
+      status: 201
+    save:
+      apiKey: body.api_key
+
+  - name: the same event sent 50 times is stored once
+    request: POST /events
+    headers: { Authorization: "Bearer {{apiKey}}" }
+    body:
+      type: order.created
+      payload: { orderId: 1 }
+      idempotency_key: order-1
+    race: 50
+    expect:
+      202: 1
+      200: 49

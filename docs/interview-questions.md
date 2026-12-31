@@ -52,3 +52,23 @@ Status codes only show what the API said. Some APIs answer every duplicate with 
 
 **If racecheck passes, does that prove there is no race condition?**
 No. It only shows that none appeared in that run. The requests leave very close together, but not at exactly the same instant, so a very small gap between check and save could be missed.
+
+**Why does the broken endpoint fail and the fixed one pass?**
+The broken endpoint checks that the coupon is unused, waits 20 ms, and then saves. Other requests run during that wait and also see an unused coupon, so many of them get `201`. The fixed endpoint checks and saves with no `await` in between. Node cannot switch to another request there, so the first request saves before the second one checks. Exactly one gets `201` and the rest get `409`.
+
+**Why use `Promise.allSettled` instead of `Promise.all`?**
+`Promise.all` rejects as soon as one request fails, so one network error would hide the other 49 results. `Promise.allSettled` waits for every request and reports each one as succeeded or failed, so we can count them all.
+
+**Would the fixed endpoint still be safe with two copies of the server sharing a database?**
+No. It is only safe because one Node process runs one piece of JavaScript at a time. Two processes can both read "unused" from the database before either one saves. The check and the save must then be one step inside the database, for example `UPDATE coupons SET used = true WHERE code = 'WELCOME' AND used = false`, and then checking that one row changed. For "store this once", a unique constraint does the same job.
+
+## CP3
+
+**How do you know racecheck works?**
+I measured it. Over 600 runs against a broken endpoint, it caught the race 597 times. Over 300 runs against the fixed one, it never failed it wrongly. The raw data is in `docs/experiments/`.
+
+**Why did it miss the race 3 times?**
+The requests do not leave at exactly the same instant. If the first request finishes saving before any other one checks, no race happens in that run. All 3 misses were with 2 or 10 copies, where there are fewer chances to overlap. With 50 copies there were no misses in 200 runs.
+
+**What did you learn from testing the webhook service?**
+Its duplicate protection holds up: 50 copies of one event were stored once, in 10 out of 10 runs. The database does the real work, with a unique constraint on the application and the idempotency key. I also ran it without a key to prove the test can fail, and it stored 50 events.

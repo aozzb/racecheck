@@ -4,9 +4,10 @@
     "module": "NodeNext",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "tsup.config.ts"]
+  "include": ["src", "test", "scripts", "tsup.config.ts"]
 }

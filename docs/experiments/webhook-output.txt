@@ -1,0 +1,98 @@
+webhook-delivery-service commit c6502e6, run locally in Docker
+
+== webhook.yml, 10 runs ==
+-- run 1
+PASS  create an application (103 ms)
+PASS  the same event sent 50 times is stored once (633 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+-- run 2
+PASS  create an application (63 ms)
+PASS  the same event sent 50 times is stored once (227 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+-- run 3
+PASS  create an application (57 ms)
+PASS  the same event sent 50 times is stored once (295 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+-- run 4
+PASS  create an application (63 ms)
+PASS  the same event sent 50 times is stored once (252 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+-- run 5
+PASS  create an application (68 ms)
+PASS  the same event sent 50 times is stored once (237 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+-- run 6
+PASS  create an application (55 ms)
+PASS  the same event sent 50 times is stored once (191 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+-- run 7
+PASS  create an application (66 ms)
+PASS  the same event sent 50 times is stored once (239 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+-- run 8
+PASS  create an application (89 ms)
+PASS  the same event sent 50 times is stored once (223 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+-- run 9
+PASS  create an application (67 ms)
+PASS  the same event sent 50 times is stored once (222 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+-- run 10
+PASS  create an application (94 ms)
+PASS  the same event sent 50 times is stored once (212 ms)
+      responses: 49 x 200, 1 x 202
+
+2 passed, 0 failed
+exit code 0
+
+== webhook-without-key.yml, 1 run ==
+PASS  create an application (60 ms)
+FAIL  the same event sent 50 times is stored once (no key, so this should fail) (225 ms)
+      responses: 50 x 202
+      status 200: expected 49, got 0
+      status 202: expected 1, got 50
+
+1 passed, 1 failed
+exit code 1
+
+== rows in the events table for each application created above ==
+$ select a.name, a.created_at::timestamptz(0), count(e.id) as events_stored from applications a left join events e on e.application_id = a.id where a.name like 'racecheck-experiment%' group by a.id order by a.created_at
+application | created | events stored
+racecheck-experiment | 2026-12-31 19:30:31+00 | 1
+racecheck-experiment | 2026-12-31 19:30:32+00 | 1
+racecheck-experiment | 2026-12-31 19:30:33+00 | 1
+racecheck-experiment | 2026-12-31 19:30:34+00 | 1
+racecheck-experiment | 2026-12-31 19:30:34+00 | 1
+racecheck-experiment | 2026-12-31 19:30:35+00 | 1
+racecheck-experiment | 2026-12-31 19:30:36+00 | 1
+racecheck-experiment | 2026-12-31 19:30:36+00 | 1
+racecheck-experiment | 2026-12-31 19:30:37+00 | 1
+racecheck-experiment | 2026-12-31 19:30:38+00 | 1
+racecheck-experiment-no-key | 2026-12-31 19:30:38+00 | 50

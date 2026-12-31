@@ -1,0 +1,9 @@
+Runs that racecheck failed, out of 100. For the fixed endpoint, any failure is wrong.
+
+endpoint             race 2   race 10   race 50
+fixed                     0         0         0
+broken, 20 ms gap        99       100       100
+broken, 1 ms gap         99        99       100
+
+Measured median wait, server idle: "20 ms" took 20.0 ms, "1 ms" took 1.0 ms.
+Machine: AMD Ryzen 5 7530U with Radeon Graphics, win32, Node v26.15.1. Client and server on the same machine.

@@ -1,0 +1,23 @@
+# The same test as webhook.yml but without an idempotency key. It is meant to FAIL:
+# it shows that racecheck notices when the service stores an event more than once.
+baseUrl: http://localhost:3000
+
+tests:
+  - name: create an application
+    request: POST /applications
+    body: { name: racecheck-experiment-no-key }
+    expect:
+      status: 201
+    save:
+      apiKey: body.api_key
+
+  - name: the same event sent 50 times is stored once (no key, so this should fail)
+    request: POST /events
+    headers: { Authorization: "Bearer {{apiKey}}" }
+    body:
+      type: order.created
+      payload: { orderId: 1 }
+    race: 50
+    expect:
+      202: 1
+      200: 49

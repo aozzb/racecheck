@@ -92,3 +92,24 @@ One entry per real choice: what was chosen, the options considered, why, and the
 - **Options:** only counts, or also checks on each response body.
 - **Why:** it keeps the format simple, and a GET test after the race checks what was really saved.
 - **Trade-off:** racecheck cannot compare the 50 response bodies with each other.
+
+## CP3: Test a 1 ms gap as well as 20 ms
+
+- **What:** the detection experiment runs the broken endpoint with two different gaps.
+- **Options:** only the 20 ms gap, or a second, smaller one.
+- **Why:** a 20 ms gap is easy to catch. A small gap is a fairer test of how good racecheck is.
+- **Trade-off:** the experiment takes longer, and the fake API needs a more precise wait than `setTimeout`.
+
+## CP3: Experiments run the real CLI in a new process
+
+- **What:** each of the runs starts `dist/cli.js` again.
+- **Options:** start the CLI each time, or call the functions 100 times inside one script.
+- **Why:** this is what a user does. Inside one script, later runs would reuse open connections and look faster than they are.
+- **Trade-off:** it is slower. The detection experiment takes about 3 minutes.
+
+## CP3: Publish only the built file
+
+- **What:** the npm package contains `dist/`, the README, the license and `package.json`.
+- **Options:** publish everything, or only what is needed to run it.
+- **Why:** a smaller download, and nothing gets published by accident.
+- **Trade-off:** the docs and examples can only be read on GitHub.
