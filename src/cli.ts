@@ -1,29 +1,37 @@
-import { printFail, printPass } from "./report.js";
-import { sendRequest } from "./request.js";
+import { parseArgs } from "node:util";
+import { loadTestFile } from "./load.js";
+import { printErrors, printResult, printSummary } from "./report.js";
+import { runTests } from "./runner.js";
 
-// Hardcoded for CP0. CP1 replaces this with tests read from a YAML file.
-const test = {
-  name: "health check works",
-  method: "GET",
-  url: "http://localhost:4000/health",
-  expectedStatus: 200,
-};
+const USAGE = "usage: racecheck <file.yml>";
 
-async function runTest(): Promise<boolean> {
+function readFilePath(): string | undefined {
   try {
-    const result = await sendRequest(test.method, test.url);
-    if (result.status !== test.expectedStatus) {
-      printFail(test.name, `expected status ${test.expectedStatus}, got ${result.status}`);
-      return false;
-    }
-    printPass(test.name, result.durationMs);
-    return true;
+    const { positionals } = parseArgs({ allowPositionals: true });
+    return positionals.length === 1 ? positionals[0] : undefined;
   } catch {
-    printFail(test.name, `could not complete ${test.method} ${test.url} (is the server running?)`);
-    return false;
+    // parseArgs throws on an unknown option such as --foo.
+    return undefined;
   }
 }
 
-const passed = await runTest();
+async function main(): Promise<number> {
+  const path = readFilePath();
+  if (path === undefined) {
+    printErrors([USAGE]);
+    return 2;
+  }
+
+  const loaded = await loadTestFile(path);
+  if (!loaded.ok) {
+    printErrors(loaded.errors);
+    return 2;
+  }
+
+  const results = await runTests(loaded.file, printResult);
+  printSummary(results);
+  return results.every((result) => result.failures.length === 0) ? 0 : 1;
+}
+
 // Setting exitCode instead of calling process.exit() lets Node finish printing first.
-process.exitCode = passed ? 0 : 1;
+process.exitCode = await main();

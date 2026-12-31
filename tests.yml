@@ -1,0 +1,24 @@
+# Example tests for the fake API. Start it first with: node test/server.ts
+baseUrl: http://localhost:4000
+
+tests:
+  - name: health check works
+    request: GET /health
+    expect:
+      status: 200
+
+  - name: login works
+    request: POST /login
+    body: { email: "a@test.com", password: "test123" }
+    expect:
+      status: 200
+      body.user.email: "a@test.com"
+    save:
+      token: body.token
+
+  - name: the token identifies the user
+    request: GET /me
+    headers: { Authorization: "Bearer {{token}}" }
+    expect:
+      status: 200
+      body.email: "a@test.com"

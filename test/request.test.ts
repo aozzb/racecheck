@@ -1,36 +1,44 @@
-import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { sendRequest } from "../src/request.js";
-import { createFakeApi } from "./server.js";
+import { startFakeApi } from "./start-server.js";
 
-let server: Server;
-let baseUrl: string;
+let api: Awaited<ReturnType<typeof startFakeApi>>;
 
 beforeAll(async () => {
-  server = createFakeApi();
-  // Port 0 asks the operating system for any free port, so tests never clash with port 4000.
-  await new Promise<void>((resolve) => server.listen(0, resolve));
-  const { port } = server.address() as AddressInfo;
-  baseUrl = `http://localhost:${port}`;
+  api = await startFakeApi();
 });
 
-afterAll(async () => {
-  await new Promise((resolve) => server.close(resolve));
-});
+afterAll(() => api.stop());
 
-test("returns the status and how long the request took", async () => {
-  const result = await sendRequest("GET", `${baseUrl}/health`);
-  expect(result.status).toBe(200);
-  expect(result.durationMs).toBeGreaterThan(0);
+test("returns the status, body and duration", async () => {
+  const response = await sendRequest({ method: "GET", url: `${api.baseUrl}/health` });
+  expect(response.status).toBe(200);
+  expect(response.body).toEqual({ ok: true });
+  expect(response.durationMs).toBeGreaterThan(0);
 });
 
 test("returns error statuses instead of throwing", async () => {
-  const result = await sendRequest("GET", `${baseUrl}/missing`);
-  expect(result.status).toBe(404);
+  const response = await sendRequest({ method: "GET", url: `${api.baseUrl}/missing` });
+  expect(response.status).toBe(404);
 });
 
 test("does not follow redirects", async () => {
-  const result = await sendRequest("GET", `${baseUrl}/old-health`);
-  expect(result.status).toBe(302);
+  const response = await sendRequest({ method: "GET", url: `${api.baseUrl}/old-health` });
+  expect(response.status).toBe(302);
+});
+
+test("sends an object body as JSON", async () => {
+  const url = `${api.baseUrl}/echo`;
+  const response = await sendRequest({ method: "POST", url, body: { a: 1 } });
+  expect(response.body).toEqual({ contentType: "application/json", body: { a: 1 } });
+});
+
+test("keeps a Content-Type set by the test", async () => {
+  const response = await sendRequest({
+    method: "POST",
+    url: `${api.baseUrl}/echo`,
+    headers: { "content-type": "application/vnd.api+json" },
+    body: { a: 1 },
+  });
+  expect(response.body).toEqual({ contentType: "application/vnd.api+json", body: { a: 1 } });
 });
